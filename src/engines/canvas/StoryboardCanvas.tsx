@@ -18,6 +18,7 @@ import type {
   TextCanvasObject,
 } from '../../core/models/domain';
 import { createSyncMeta, nowIso } from '../../core/services/ProjectService';
+import { PromptModal, type PromptModalConfig } from '../../ui/PromptModal';
 
 export type CanvasTool = 'select' | 'pen' | 'rect' | 'text';
 
@@ -101,6 +102,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
 
   const [viewport, setViewport] = useState({ width: 900, height: 520 });
   const [draftStroke, setDraftStroke] = useState<StrokeCanvasObject | null>(null);
+  const [promptConfig, setPromptConfig] = useState<PromptModalConfig | null>(null);
   const isDrawingRef = useRef(false);
 
   useEffect(() => {
@@ -229,32 +231,48 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     }
 
     if (tool === 'text') {
-      const textVal = window.prompt('Enter storyboard note or dialogue:', 'Shot Note');
-      if (!textVal) return;
-      const textObj: TextCanvasObject = {
-        id: crypto.randomUUID(),
-        projectId,
-        frameId: frame.id,
-        type: 'text',
-        x: pt.x,
-        y: pt.y,
-        text: textVal,
-        fontSize: 28,
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fill: strokeColor,
-        rotation: 0,
-        scaleX: 1,
-        scaleY: 1,
-        opacity: 1,
-        zIndex: nextZ,
-        locked: false,
-        visible: true,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        sync: createSyncMeta(),
-      };
-      onSaveObject(textObj);
-      onSelectObject(textObj.id);
+      const textX = pt.x;
+      const textY = pt.y;
+      setPromptConfig({
+        title: 'Add Storyboard Note',
+        confirmLabel: 'Add',
+        fields: [
+          {
+            key: 'text',
+            label: 'Storyboard note or dialogue',
+            defaultValue: 'Shot Note',
+            multiline: true,
+          },
+        ],
+        onConfirm: (values) => {
+          const textVal = values.text;
+          if (!textVal || !textVal.trim()) return;
+          const textObj: TextCanvasObject = {
+            id: crypto.randomUUID(),
+            projectId,
+            frameId: frame.id,
+            type: 'text',
+            x: textX,
+            y: textY,
+            text: textVal,
+            fontSize: 28,
+            fontFamily: 'Inter, system-ui, sans-serif',
+            fill: strokeColor,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 1,
+            zIndex: nextZ,
+            locked: false,
+            visible: true,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            sync: createSyncMeta(),
+          };
+          onSaveObject(textObj);
+          onSelectObject(textObj.id);
+        },
+      });
     }
   };
 
@@ -435,6 +453,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
         <span>Zoom: {Math.round(scale * 100)}%</span>
         <span>Objects: {objects.length}</span>
       </div>
+      <PromptModal
+        config={promptConfig}
+        onClose={() => setPromptConfig(null)}
+      />
     </div>
   );
 };

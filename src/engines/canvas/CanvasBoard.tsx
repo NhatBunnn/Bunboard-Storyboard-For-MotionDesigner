@@ -35,6 +35,7 @@ import {
   getObjectBounds,
   isObjectInsideSection,
 } from '../../core/utils/canvasGeometry';
+import { PromptModal, type PromptModalConfig } from '../../ui/PromptModal';
 
 export type BoardTool =
   | 'select'
@@ -175,6 +176,7 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
 
     const [stageSize, setStageSize] = useState({ width: 640, height: 480 });
     const [spacePressed, setSpacePressed] = useState(false);
+    const [promptConfig, setPromptConfig] = useState<PromptModalConfig | null>(null);
     const [draftStroke, setDraftStroke] = useState<StrokeCanvasObject | null>(null);
     const [draftArrow, setDraftArrow] = useState<ArrowCanvasObject | null>(null);
     const [draftBox, setDraftBox] = useState<{
@@ -557,64 +559,96 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
       }
 
       if (tool === 'text') {
-        const val = window.prompt('Enter text:', 'Note');
-        if (!val) return;
-        const textObj: TextCanvasObject = {
-          id: crypto.randomUUID(),
-          projectId,
-          frameId,
-          type: 'text',
-          x: snapValue(pt.x, snapToGrid),
-          y: snapValue(pt.y, snapToGrid),
-          text: val,
-          fontSize: 24,
-          fontFamily: 'Inter, system-ui, sans-serif',
-          fill: strokeColor,
-          rotation: 0,
-          scaleX: 1,
-          scaleY: 1,
-          opacity: 1,
-          zIndex: nextZ,
-          locked: false,
-          visible: true,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          sync: createSyncMeta(),
-        };
-        onSaveObject(textObj);
-        onSelectIds([textObj.id]);
+        const textX = snapValue(pt.x, snapToGrid);
+        const textY = snapValue(pt.y, snapToGrid);
+        setPromptConfig({
+          title: 'Add Text',
+          confirmLabel: 'Add',
+          fields: [
+            {
+              key: 'text',
+              label: 'Text',
+              defaultValue: 'Note',
+              multiline: true,
+            },
+          ],
+          onConfirm: (values) => {
+            const val = values.text;
+            if (!val || !val.trim()) return;
+            const textObj: TextCanvasObject = {
+              id: crypto.randomUUID(),
+              projectId,
+              frameId,
+              type: 'text',
+              x: textX,
+              y: textY,
+              text: val,
+              fontSize: 24,
+              fontFamily: 'Inter, system-ui, sans-serif',
+              fill: strokeColor,
+              rotation: 0,
+              scaleX: 1,
+              scaleY: 1,
+              opacity: 1,
+              zIndex: nextZ,
+              locked: false,
+              visible: true,
+              createdAt: timestamp,
+              updatedAt: timestamp,
+              sync: createSyncMeta(),
+            };
+            onSaveObject(textObj);
+            onSelectIds([textObj.id]);
+          },
+        });
         return;
       }
 
       if (tool === 'sticky') {
-        const val = window.prompt('Sticky note text:', 'Idea / Reference note');
-        if (!val) return;
-        const sticky: StickyNoteCanvasObject = {
-          id: crypto.randomUUID(),
-          projectId,
-          frameId,
-          type: 'sticky',
-          x: snapValue(pt.x - 90, snapToGrid),
-          y: snapValue(pt.y - 60, snapToGrid),
-          width: 180,
-          height: 120,
-          text: val,
-          backgroundColor: '#fef08a',
-          textColor: '#18181b',
-          fontSize: 14,
-          rotation: 0,
-          scaleX: 1,
-          scaleY: 1,
-          opacity: 1,
-          zIndex: nextZ,
-          locked: false,
-          visible: true,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          sync: createSyncMeta(),
-        };
-        onSaveObject(sticky);
-        onSelectIds([sticky.id]);
+        const stickyX = snapValue(pt.x - 90, snapToGrid);
+        const stickyY = snapValue(pt.y - 60, snapToGrid);
+        setPromptConfig({
+          title: 'Add Sticky Note',
+          confirmLabel: 'Add',
+          fields: [
+            {
+              key: 'text',
+              label: 'Sticky note text',
+              defaultValue: 'Idea / Reference note',
+              multiline: true,
+            },
+          ],
+          onConfirm: (values) => {
+            const val = values.text;
+            if (!val || !val.trim()) return;
+            const sticky: StickyNoteCanvasObject = {
+              id: crypto.randomUUID(),
+              projectId,
+              frameId,
+              type: 'sticky',
+              x: stickyX,
+              y: stickyY,
+              width: 180,
+              height: 120,
+              text: val,
+              backgroundColor: '#fef08a',
+              textColor: '#18181b',
+              fontSize: 14,
+              rotation: 0,
+              scaleX: 1,
+              scaleY: 1,
+              opacity: 1,
+              zIndex: nextZ,
+              locked: false,
+              visible: true,
+              createdAt: timestamp,
+              updatedAt: timestamp,
+              sync: createSyncMeta(),
+            };
+            onSaveObject(sticky);
+            onSelectIds([sticky.id]);
+          },
+        });
       }
     };
 
@@ -1343,8 +1377,22 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
                     fill={obj.fill}
                     width={obj.width}
                     onDblClick={() => {
-                      const next = window.prompt('Edit text:', obj.text);
-                      if (next !== null) onSaveObject({ ...obj, text: next });
+                      setPromptConfig({
+                        title: 'Edit Text',
+                        confirmLabel: 'Save',
+                        fields: [
+                          {
+                            key: 'text',
+                            label: 'Text',
+                            defaultValue: obj.text,
+                            multiline: true,
+                          },
+                        ],
+                        onConfirm: (values) => {
+                          const next = values.text;
+                          if (next !== undefined) onSaveObject({ ...obj, text: next });
+                        },
+                      });
                     }}
                   />
                 );
@@ -1356,8 +1404,22 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
                     key={obj.id}
                     {...commonProps}
                     onDblClick={() => {
-                      const next = window.prompt('Edit sticky note:', obj.text);
-                      if (next !== null) onSaveObject({ ...obj, text: next });
+                      setPromptConfig({
+                        title: 'Edit Sticky Note',
+                        confirmLabel: 'Save',
+                        fields: [
+                          {
+                            key: 'text',
+                            label: 'Sticky note text',
+                            defaultValue: obj.text,
+                            multiline: true,
+                          },
+                        ],
+                        onConfirm: (values) => {
+                          const next = values.text;
+                          if (next !== undefined) onSaveObject({ ...obj, text: next });
+                        },
+                      });
                     }}
                   >
                     <Rect
@@ -1490,13 +1552,21 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
                     key={obj.id}
                     {...commonProps}
                     onDblClick={() => {
-                      const next = window.prompt(
-                        isPaper ? 'Rename sketch paper:' : 'Rename region / section:',
-                        obj.title,
-                      );
-                      if (next !== null && next.trim()) {
-                        onSaveObject({ ...obj, title: next.trim() });
-                      }
+                      setPromptConfig({
+                        title: isPaper ? 'Rename Sketch Paper' : 'Rename Region / Section',
+                        confirmLabel: 'Rename',
+                        fields: [
+                          {
+                            key: 'title',
+                            label: 'Title',
+                            defaultValue: obj.title,
+                          },
+                        ],
+                        onConfirm: (values) => {
+                          const next = values.title?.trim();
+                          if (next) onSaveObject({ ...obj, title: next });
+                        },
+                      });
                     }}
                   >
                     <Rect
@@ -1887,6 +1957,10 @@ export const CanvasBoard = React.forwardRef<CanvasBoardHandle, CanvasBoardProps>
               );
             })}
         </div>
+        <PromptModal
+          config={promptConfig}
+          onClose={() => setPromptConfig(null)}
+        />
       </div>
     );
   },

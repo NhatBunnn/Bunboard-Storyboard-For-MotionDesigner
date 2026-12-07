@@ -19,6 +19,7 @@ import type {
   TimelineMarker,
 } from '../../core/models/domain';
 import type { FrameTimeSpan } from '../../core/services/TimelineService';
+import { PromptModal, type PromptModalConfig } from '../../ui/PromptModal';
 import { WaveformView } from '../audio/WaveformView';
 
 interface TimelinePanelProps {
@@ -110,6 +111,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   resolveAudioUrl,
 }) => {
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
+  const [promptConfig, setPromptConfig] = useState<PromptModalConfig | null>(null);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [snapGuideMs, setSnapGuideMs] = useState<number | null>(null);
   const [clipDrag, setClipDrag] = useState<ClipDragState | null>(null);
@@ -531,10 +533,23 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (!onUpdateMarker) return;
-                    const nextLabel = window.prompt('Rename marker:', marker.label);
-                    if (nextLabel !== null && nextLabel.trim()) {
-                      onUpdateMarker(marker, { label: nextLabel.trim() });
-                    }
+                    setPromptConfig({
+                      title: 'Rename Marker',
+                      confirmLabel: 'Save',
+                      fields: [
+                        {
+                          key: 'label',
+                          label: 'Marker label',
+                          defaultValue: marker.label,
+                        },
+                      ],
+                      onConfirm: (values) => {
+                        const nextLabel = values.label?.trim();
+                        if (nextLabel) {
+                          onUpdateMarker(marker, { label: nextLabel });
+                        }
+                      },
+                    });
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -814,6 +829,10 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
           })}
         </div>
       </div>
+      <PromptModal
+        config={promptConfig}
+        onClose={() => setPromptConfig(null)}
+      />
     </section>
   );
 };

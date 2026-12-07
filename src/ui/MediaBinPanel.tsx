@@ -78,6 +78,8 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
   const [folderThumbs, setFolderThumbs] = useState<Record<string, string>>({});
   const [assetThumbs, setAssetThumbs] = useState<Record<string, string>>({});
   const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [creatingBin, setCreatingBin] = useState(false);
+  const [newBinName, setNewBinName] = useState('');
   const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
   const webFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -272,14 +274,8 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const name = window.prompt('New Bin (folder) name:');
-                  if (!name?.trim()) return;
-                  const clean = name.trim().replace(/[<>:"/\\|?*]/g, '_');
-                  const target =
-                    selectedBin !== '__all__' && selectedBin !== '__imported__'
-                      ? `${selectedBin}/${clean}`
-                      : clean;
-                  onCreateBin(target);
+                  setCreatingBin((v) => !v);
+                  setNewBinName('');
                 }}
                 className="p-1 rounded hover:bg-zinc-800 text-zinc-300"
                 title="New Bin (Subfolder)"
@@ -324,6 +320,55 @@ export const MediaBinPanel: React.FC<MediaBinPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {creatingBin && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const clean = newBinName.trim().replace(/[<>:"/\\|?*]/g, '_');
+            if (!clean) return;
+            const target =
+              selectedBin !== '__all__' && selectedBin !== '__imported__'
+                ? `${selectedBin}/${clean}`
+                : clean;
+            onCreateBin(target);
+            setCreatingBin(false);
+            setNewBinName('');
+          }}
+          className="px-2 py-1.5 border-b border-zinc-800 bg-zinc-900/70 flex items-center gap-1"
+        >
+          <input
+            type="text"
+            autoFocus
+            value={newBinName}
+            onChange={(e) => setNewBinName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setCreatingBin(false);
+                setNewBinName('');
+              }
+            }}
+            placeholder="New bin name..."
+            className="flex-1 min-w-0 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-sky-500"
+          />
+          <button
+            type="submit"
+            className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-[11px] font-medium text-white shrink-0"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingBin(false);
+              setNewBinName('');
+            }}
+            className="px-1.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-300 shrink-0"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
 
       {/* Search & Type Filters */}
       <div className="p-2 border-b border-zinc-800 space-y-1.5">

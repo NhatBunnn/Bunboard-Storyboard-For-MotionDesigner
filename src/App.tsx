@@ -53,6 +53,7 @@ import { TimelinePanel } from './engines/timeline/TimelinePanel';
 import { AdobeToolDock } from './ui/AdobeToolDock';
 import { AssetManagerModal } from './ui/AssetManagerModal';
 import { MediaBinPanel, type MediaBinDragPayload } from './ui/MediaBinPanel';
+import { PromptModal, type PromptModalConfig } from './ui/PromptModal';
 import { buildResetObject, PropertiesInspector } from './ui/PropertiesInspector';
 import { ReferenceWorkspacePane } from './ui/ReferenceWorkspacePane';
 import { StoryboardSidebar } from './ui/StoryboardSidebar';
@@ -139,6 +140,7 @@ export function App() {
   const [projectFolder, setProjectFolder] = useState<string | null>(null);
   const [propertiesOpen, setPropertiesOpen] = useState(true);
   const [showRefFrameBorder, setShowRefFrameBorder] = useState(false);
+  const [promptConfig, setPromptConfig] = useState<PromptModalConfig | null>(null);
 
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const isResizingDividerRef = useRef(false);
@@ -816,18 +818,46 @@ export function App() {
   const handleAddLinkToWorkspace = useCallback(
     async (workspace: ActiveWorkspace, urlInput?: string, titleInput?: string) => {
       if (!activeProject) return;
-      const url =
-        urlInput ??
-        window.prompt('Enter YouTube / Facebook / TikTok / Website URL:', 'https://');
-      if (!url || url.trim() === '' || url.trim() === 'https://') return;
-      const cleanUrl = url.trim();
+      if (!urlInput) {
+        setPromptConfig({
+          title: 'Add Link / Video Embed',
+          confirmLabel: 'Add',
+          fields: [
+            {
+              key: 'url',
+              label: 'YouTube / Facebook / TikTok / Website URL',
+              defaultValue: 'https://',
+              type: 'url',
+            },
+            {
+              key: 'title',
+              label: 'Title (optional for video links)',
+              defaultValue: '',
+              placeholder: 'Leave blank for auto-title',
+            },
+          ],
+          onConfirm: (values) => {
+            const rawUrl = values.url?.trim();
+            if (!rawUrl || rawUrl === 'https://') return;
+            const rawTitle = values.title?.trim();
+            void handleAddLinkToWorkspace(
+              workspace,
+              rawUrl,
+              rawTitle || undefined,
+            );
+          },
+        });
+        return;
+      }
+      const cleanUrl = urlInput.trim();
+      if (!cleanUrl || cleanUrl === 'https://') return;
       const provider = detectLinkProvider(cleanUrl);
       const dims = getDefaultLinkDimensions(provider);
       const title =
         titleInput ??
         (isVideoLinkProvider(provider)
           ? `${provider.toUpperCase()} Video`
-          : window.prompt('Link title:', cleanUrl) || cleanUrl);
+          : cleanUrl);
       const ts = nowIso();
       const targetList = workspace === 'reference' ? refObjects : sbObjects;
       const linkObj: LinkCanvasObject = {
@@ -1417,12 +1447,25 @@ export function App() {
           </select>
           <button
             type="button"
-            onClick={async () => {
-              const name = window.prompt('New project name:', `Project ${projects.length + 1}`);
-              if (!name) return;
-              const created = await services.projects.createProject({ name });
-              setProjects(await services.projects.listProjects());
-              await loadProjectData(services, created.project);
+            onClick={() => {
+              setPromptConfig({
+                title: 'New Project',
+                confirmLabel: 'Create',
+                fields: [
+                  {
+                    key: 'name',
+                    label: 'Project name',
+                    defaultValue: `Project ${projects.length + 1}`,
+                  },
+                ],
+                onConfirm: async (values) => {
+                  const name = values.name?.trim();
+                  if (!name) return;
+                  const created = await services.projects.createProject({ name });
+                  setProjects(await services.projects.listProjects());
+                  await loadProjectData(services, created.project);
+                },
+              });
             }}
             className="inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs"
           >
@@ -1487,11 +1530,29 @@ export function App() {
               onChange={(e) => {
                 const val = e.target.value;
                 if (val === 'custom') {
-                  const wStr = window.prompt('Frame Width (px):', String(activeProject.canvasWidth));
-                  const hStr = window.prompt('Frame Height (px):', String(activeProject.canvasHeight));
-                  const w = Number(wStr);
-                  const h = Number(hStr);
-                  if (w > 0 && h > 0) void handleUpdateFrameSize(w, h);
+                  setPromptConfig({
+                    title: 'Custom Frame Size',
+                    confirmLabel: 'Apply',
+                    fields: [
+                      {
+                        key: 'width',
+                        label: 'Frame Width (px)',
+                        defaultValue: String(activeProject.canvasWidth),
+                        type: 'number',
+                      },
+                      {
+                        key: 'height',
+                        label: 'Frame Height (px)',
+                        defaultValue: String(activeProject.canvasHeight),
+                        type: 'number',
+                      },
+                    ],
+                    onConfirm: (values) => {
+                      const w = Number(values.width);
+                      const h = Number(values.height);
+                      if (w > 0 && h > 0) void handleUpdateFrameSize(w, h);
+                    },
+                  });
                   return;
                 }
                 const [w, h] = val.split('x').map(Number);
@@ -2507,6 +2568,11 @@ export function App() {
           await refreshAssets(services, activeProject.id);
         }}
         resolveImageUrl={resolveAssetUrl}
+      />
+
+      <PromptModal
+        config={promptConfig}
+        onClose={() => setPromptConfig(null)}
       />
     </div>
   );
