@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+
+# Local databases & project bundles
+*.sqlite
+*.sqlite-*
+*.db
+*.bunboard
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
