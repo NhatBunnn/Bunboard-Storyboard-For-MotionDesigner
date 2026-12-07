@@ -915,11 +915,37 @@ export function App() {
     [handleSaveRefBatch, handleSaveSbBatch],
   );
 
+  const resolveAssetBlob = useCallback(
+    async (assetId: string) => {
+      if (!services) return null;
+      const asset = await services.assets.getAsset(assetId);
+      if (!asset) return null;
+      return services.assets.getAssetData(asset);
+    },
+    [services],
+  );
+
+  const toggleTimelinePlay = useCallback(async () => {
+    if (isPlaying) {
+      audioEngineRef.current?.stop();
+      setIsPlaying(false);
+      return;
+    }
+    setIsPlaying(true);
+    await audioEngineRef.current?.playFrom(
+      playheadMs,
+      tracks,
+      clips,
+      resolveAssetBlob,
+    );
+  }, [isPlaying, playheadMs, tracks, clips, resolveAssetBlob]);
+
   // Keyboard shortcuts: Tools, Undo/Redo, Copy/Paste, Duplicate, Group, Play/Pause, Delete
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) {
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
@@ -1031,7 +1057,10 @@ export function App() {
       else if (key === 'f' && wsState.activeWorkspace === 'storyboard') {
         sbBoardRef.current?.zoomToFit();
       } else if (key === 'k') {
-        setIsPlaying((prev) => !prev);
+        void toggleTimelinePlay();
+      } else if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        void toggleTimelinePlay();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1049,6 +1078,8 @@ export function App() {
     handleRedo,
     deleteObjectsInWorkspace,
     updateWsState,
+    toggleTimelinePlay,
+    playheadMs,
   ]);
 
   // Global Paste: External Image OR Internal Cross-Workspace Objects
@@ -1289,16 +1320,6 @@ export function App() {
       const asset = await services.assets.getAsset(assetId);
       if (!asset) return null;
       return services.assets.getAssetObjectUrl(asset);
-    },
-    [services],
-  );
-
-  const resolveAssetBlob = useCallback(
-    async (assetId: string) => {
-      if (!services) return null;
-      const asset = await services.assets.getAsset(assetId);
-      if (!asset) return null;
-      return services.assets.getAssetData(asset);
     },
     [services],
   );
@@ -2238,20 +2259,7 @@ export function App() {
                 const next = (wsState.markers ?? []).filter((m) => m.id !== markerId);
                 updateWsState({ markers: next });
               }}
-              onTogglePlay={async () => {
-                if (isPlaying) {
-                  audioEngineRef.current?.stop();
-                  setIsPlaying(false);
-                  return;
-                }
-                setIsPlaying(true);
-                await audioEngineRef.current?.playFrom(
-                  playheadMs,
-                  tracks,
-                  clips,
-                  resolveAssetBlob,
-                );
-              }}
+              onTogglePlay={() => void toggleTimelinePlay()}
               onStop={() => {
                 audioEngineRef.current?.stop();
                 setIsPlaying(false);
